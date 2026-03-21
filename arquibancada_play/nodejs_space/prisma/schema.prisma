@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model user {
+  id                String         @id @default(uuid())
+  name              String
+  email             String         @unique
+  password_hash     String
+  avatar_url        String?
+  favorite_team_id  String?
+  favorite_team     team?          @relation(fields: [favorite_team_id], references: [id])
+  playlists         playlist[]
+  favorites         favorite[]
+  play_history      play_history[]
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
+}
+
+model team {
+  id               String     @id @default(uuid())
+  name             String
+  city             String
+  state            String
+  shield_url       String
+  description      String     
+  history          String     
+  mission          String     
+  foundation_year  Int
+  members_count    Int
+  songs            song[]
+  directors        director[]
+  users            user[]
+  created_at       DateTime   @default(now())
+}
+
+model song {
+  id              String          @id @default(uuid())
+  title           String
+  artist          String
+  composer        String
+  team_id         String
+  team            team            @relation(fields: [team_id], references: [id])
+  duration        Int
+  audio_url       String
+  cover_url       String
+  plays_count     Int             @default(0)
+  playlist_songs  playlist_song[]
+  favorites       favorite[]
+  play_history    play_history[]
+  created_at      DateTime        @default(now())
+}
+
+model playlist {
+  id          String          @id @default(uuid())
+  user_id     String
+  user        user            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  cover_url   String?
+  songs       playlist_song[]
+  created_at  DateTime        @default(now())
+  updated_at  DateTime        @updatedAt
+}
+
+model playlist_song {
+  id          String   @id @default(uuid())
+  playlist_id String
+  playlist    playlist @relation(fields: [playlist_id], references: [id], onDelete: Cascade)
+  song_id     String
+  song        song     @relation(fields: [song_id], references: [id], onDelete: Cascade)
+  position    Int
+  added_at    DateTime @default(now())
+
+  @@unique([playlist_id, song_id])
+}
+
+model favorite {
+  id         String   @id @default(uuid())
+  user_id    String
+  user       user     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  song_id    String
+  song       song     @relation(fields: [song_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+
+  @@unique([user_id, song_id])
+}
+
+model play_history {
+  id        String   @id @default(uuid())
+  user_id   String
+  user      user     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  song_id   String
+  song      song     @relation(fields: [song_id], references: [id], onDelete: Cascade)
+  played_at DateTime @default(now())
+
+  @@index([user_id, played_at])
+}
+
+model director {
+  id       String @id @default(uuid())
+  team_id  String
+  team     team   @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  name     String
+  position String
+  order    Int
+}
+
+model banner {
+  id         String   @id @default(uuid())
+  image_url  String
+  title      String?
+  link       String?
+  order      Int
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+}

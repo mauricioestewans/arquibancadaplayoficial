@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  avatarUrl      String?
+  favoriteTeamId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  
+  favoriteTeam   Team?      @relation(fields: [favoriteTeamId], references: [id])
+  playlists      Playlist[]
+  favorites      Favorite[]
+  playHistory    PlayHistory[]
+}
+
+model Team {
+  id            String    @id @default(cuid())
+  name          String
+  city          String
+  state         String
+  shieldUrl     String?
+  description   String?
+  history       String?
+  mission       String?
+  foundationYear Int?
+  membersCount  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  
+  songs         Song[]
+  directors     Director[]
+  members       User[]
+}
+
+model Song {
+  id          String   @id @default(cuid())
+  title       String
+  artist      String
+  composer    String?
+  teamId      String
+  duration    Int
+  audioUrl    String?
+  youtubeUrl  String?
+  coverUrl    String?
+  playsCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  
+  team        Team         @relation(fields: [teamId], references: [id])
+  playlistSongs PlaylistSong[]
+  favorites   Favorite[]
+  playHistory PlayHistory[]
+}
+
+model Playlist {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  coverUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user        User           @relation(fields: [userId], references: [id])
+  songs       PlaylistSong[]
+}
+
+model PlaylistSong {
+  id         String   @id @default(cuid())
+  playlistId String
+  songId     String
+  position   Int
+  addedAt    DateTime @default(now())
+  
+  playlist   Playlist @relation(fields: [playlistId], references: [id])
+  song       Song     @relation(fields: [songId], references: [id])
+
+  @@unique([playlistId, songId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  songId    String
+  createdAt DateTime @default(now())
+  
+  user      User @relation(fields: [userId], references: [id])
+  song      Song @relation(fields: [songId], references: [id])
+
+  @@unique([userId, songId])
+}
+
+model PlayHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  songId    String
+  playedAt  DateTime @default(now())
+  
+  user      User @relation(fields: [userId], references: [id])
+  song      Song @relation(fields: [songId], references: [id])
+}
+
+model Director {
+  id        String @id @default(cuid())
+  teamId    String
+  name      String
+  position  String
+  order     Int
+  
+  team      Team @relation(fields: [teamId], references: [id])
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  imageUrl  String
+  title     String?
+  link      String?
+  order     Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "13fbd72a-1454-4a4c-9c20-87c371da5107"
+      }
+    },
+    "android": {
+      "package": "com.arquibancadaplay.arquibancada_play"
+    },
+    "ios": {
+      "bundleIdentifier": "y",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "arquibancada_play",
+  "version": "1.0.0",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mauricioestewans/arquibancadaplay.git"
+  },
+  "author": "Maurício Estewans <mauricioestewans@hotmail.com>",
+  "license": "MIT",
+  "description": "## 📱 Descrição do Projeto",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start:dev": "nest start --watch",
+    "start": "node dist/main",
+    "build": "nest build"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/mauricioestewans/arquibancadaplay/issues"
+  },
+  "homepage": "https://github.com/mauricioestewans/arquibancadaplay#readme",
+  "dependencies": {
+    "@nestjs/common": "^11.1.14",
+    "@nestjs/core": "^11.1.14",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/passport": "^11.0.5",
+    "@nestjs/platform-express": "^11.1.14",
+    "@prisma/client": "^6.19.2",
+    "bcrypt": "^6.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.3",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/passport-jwt": "^4.0.1",
+    "prisma": "^6.19.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+}
