@@ -34,6 +34,7 @@ export class SongsService {
             duration: true,
             audio_url: true,
             cover_url: true,
+            youtube_url: true,
             plays_count: true,
             team: {
               select: {
@@ -69,6 +70,7 @@ export class SongsService {
           duration: true,
           audio_url: true,
           cover_url: true,
+          youtube_url: true,
           plays_count: true,
           team: {
             select: {
@@ -132,6 +134,7 @@ export class SongsService {
           duration: true,
           audio_url: true,
           cover_url: true,
+          youtube_url: true,
           plays_count: true,
           team: {
             select: {

@@ -1,4 +1,11 @@
-import React, { createContext, useState, useContext, useEffect, ReactNode, useRef } from 'react';
+import React, {
+  createContext,
+  useState,
+  useContext,
+  useEffect,
+  ReactNode,
+  useRef,
+} from 'react';
 import { Audio, AVPlaybackStatus } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { songsAPI } from '../services/api';
@@ -40,10 +47,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const soundRef = useRef<Audio.Sound | null>(null);
 
   useEffect(() => {
-    setupAudio();
-    loadLastPlayed();
+    void setupAudio();
+    void loadLastPlayed();
     return () => {
-      cleanupSound();
+      void cleanupSound();
     };
   }, []);
 
@@ -64,7 +71,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       const lastSongData = await AsyncStorage.getItem('last_song');
       const lastPosition = await AsyncStorage.getItem('last_position');
       if (lastSongData) {
-        const song = JSON.parse(lastSongData);
+        const song = JSON.parse(lastSongData) as Song;
         setCurrentSong(song ?? null);
         if (lastPosition) {
           setPosition(parseInt(lastPosition) ?? 0);
@@ -102,7 +109,7 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       setIsPlaying(status?.isPlaying ?? false);
 
       if (status?.didJustFinish && !status?.isLooping) {
-        handleSongFinish();
+        void handleSongFinish();
       }
     }
   };
@@ -124,14 +131,17 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(true);
       await cleanupSound();
 
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: song?.audio_url ?? '' },
-        { shouldPlay: true },
-        onPlaybackStatusUpdate
-      );
-
-      soundRef.current = sound;
       setCurrentSong(song);
+
+      if (!song?.youtube_url) {
+        const { sound } = await Audio.Sound.createAsync(
+          { uri: song?.audio_url ?? '' },
+          { shouldPlay: true },
+          onPlaybackStatusUpdate,
+        );
+        soundRef.current = sound;
+      }
+
       setIsPlaying(true);
 
       if (playlistQueue && playlistQueue.length > 0) {

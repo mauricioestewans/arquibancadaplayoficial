@@ -49,6 +49,7 @@ model song {
   duration        Int
   audio_url       String
   cover_url       String
+  youtube_url     String?
   plays_count     Int             @default(0)
   playlist_songs  playlist_song[]
   favorites       favorite[]
