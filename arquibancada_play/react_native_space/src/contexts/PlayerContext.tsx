@@ -37,7 +37,9 @@ const PlayerContext = createContext<PlayerContextData>({} as PlayerContextData);
 
 const getYoutubeId = (url?: string | null): string | null => {
   if (!url) return null;
-  const match = url.match(/(?:v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)([^&?/]+)/);
+  const match = url.match(
+    /(?:v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)([^&?/]+)/,
+  );
   return match ? match[1] : null;
 };
 
@@ -61,9 +63,15 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const currentIndexRef = useRef(currentIndex);
   const queueRef = useRef(queue);
 
-  useEffect(() => { repeatRef.current = repeat; }, [repeat]);
-  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
-  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => {
+    repeatRef.current = repeat;
+  }, [repeat]);
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
 
   useEffect(() => {
     void setupAudio();
@@ -84,17 +92,19 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const startYtPoll = () => {
     stopYtPoll();
-    ytPollRef.current = setInterval(async () => {
-      try {
-        if (ytRef.current) {
-          const [currentTime, dur] = await Promise.all([
-            ytRef.current.getCurrentTime(),
-            ytRef.current.getDuration(),
-          ]);
-          setPosition(Math.floor(currentTime * 1000));
-          if (dur > 0) setDuration(Math.floor(dur * 1000));
-        }
-      } catch {}
+    ytPollRef.current = setInterval(() => {
+      if (!ytRef.current) {
+        return;
+      }
+      const ref = ytRef.current;
+      void ref.getCurrentTime().then((currentTime) => {
+        setPosition(Math.floor(currentTime * 1000));
+        void ref.getDuration().then((dur) => {
+          if (dur > 0) {
+            setDuration(Math.floor(dur * 1000));
+          }
+        });
+      });
     }, 500);
   };
 
@@ -169,7 +179,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     if (repeatRef.current === 'one') {
       await seekTo(0);
       await resumeSound();
-    } else if (repeatRef.current === 'all' || currentIndexRef.current < queueRef.current.length - 1) {
+    } else if (
+      repeatRef.current === 'all' ||
+      currentIndexRef.current < queueRef.current.length - 1
+    ) {
       await nextSong();
     } else {
       setIsPlaying(false);
@@ -218,7 +231,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
       setIsPlaying(true);
 
-      const newQueue = playlistQueue && playlistQueue.length > 0 ? playlistQueue : [song];
+      const newQueue =
+        playlistQueue && playlistQueue.length > 0 ? playlistQueue : [song];
       const index = newQueue.findIndex((s) => s?.id === song?.id);
       setQueue(newQueue);
       setCurrentIndex(index >= 0 ? index : 0);
@@ -349,7 +363,9 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       const next = !prev;
       if (next && queueRef.current.length > 1) {
         const currentSongItem = queueRef.current[currentIndexRef.current];
-        const rest = queueRef.current.filter((_, i) => i !== currentIndexRef.current);
+        const rest = queueRef.current.filter(
+          (_, i) => i !== currentIndexRef.current,
+        );
         for (let i = rest.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [rest[i], rest[j]] = [rest[j], rest[i]];
