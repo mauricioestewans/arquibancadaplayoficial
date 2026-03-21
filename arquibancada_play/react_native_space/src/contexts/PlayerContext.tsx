@@ -3,10 +3,11 @@ import React, {
   useState,
   useContext,
   useEffect,
-  ReactNode,
   useRef,
+  ReactNode,
 } from 'react';
 import { Audio, AVPlaybackStatus } from 'expo-av';
+import YoutubePlayer, { YoutubeIframeRef } from 'react-native-youtube-iframe';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { songsAPI } from '../services/api';
 import type { Song } from '../types';
@@ -34,6 +35,12 @@ interface PlayerContextData {
 
 const PlayerContext = createContext<PlayerContextData>({} as PlayerContextData);
 
+const getYoutubeId = (url?: string | null): string | null => {
+  if (!url) return null;
+  const match = url.match(/(?:v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)([^&?/]+)/);
+  return match ? match[1] : null;
+};
+
 export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -44,15 +51,59 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<'off' | 'one' | 'all'>('off');
   const [isLoading, setIsLoading] = useState(false);
+  const [ytVideoId, setYtVideoId] = useState<string | null>(null);
+  const [ytPlaying, setYtPlaying] = useState(false);
+
   const soundRef = useRef<Audio.Sound | null>(null);
+  const ytRef = useRef<YoutubeIframeRef>(null);
+  const ytPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const repeatRef = useRef(repeat);
+  const currentIndexRef = useRef(currentIndex);
+  const queueRef = useRef(queue);
+
+  useEffect(() => { repeatRef.current = repeat; }, [repeat]);
+  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
+  useEffect(() => { queueRef.current = queue; }, [queue]);
 
   useEffect(() => {
     void setupAudio();
     void loadLastPlayed();
     return () => {
       void cleanupSound();
+      stopYtPoll();
     };
   }, []);
+
+  useEffect(() => {
+    if (ytVideoId && ytPlaying) {
+      startYtPoll();
+    } else {
+      stopYtPoll();
+    }
+  }, [ytVideoId, ytPlaying]);
+
+  const startYtPoll = () => {
+    stopYtPoll();
+    ytPollRef.current = setInterval(async () => {
+      try {
+        if (ytRef.current) {
+          const [currentTime, dur] = await Promise.all([
+            ytRef.current.getCurrentTime(),
+            ytRef.current.getDuration(),
+          ]);
+          setPosition(Math.floor(currentTime * 1000));
+          if (dur > 0) setDuration(Math.floor(dur * 1000));
+        }
+      } catch {}
+    }, 500);
+  };
+
+  const stopYtPoll = () => {
+    if (ytPollRef.current) {
+      clearInterval(ytPollRef.current);
+      ytPollRef.current = null;
+    }
+  };
 
   const setupAudio = async () => {
     try {
@@ -115,10 +166,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const handleSongFinish = async () => {
-    if (repeat === 'one') {
+    if (repeatRef.current === 'one') {
       await seekTo(0);
       await resumeSound();
-    } else if (repeat === 'all' || currentIndex < queue.length - 1) {
+    } else if (repeatRef.current === 'all' || currentIndexRef.current < queueRef.current.length - 1) {
       await nextSong();
     } else {
       setIsPlaying(false);
@@ -126,14 +177,37 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const handleYTStateChange = async (state: string) => {
+    if (state === 'playing') {
+      setIsPlaying(true);
+      setYtPlaying(true);
+    } else if (state === 'paused') {
+      setIsPlaying(false);
+    } else if (state === 'ended') {
+      setYtPlaying(false);
+      setIsPlaying(false);
+      await handleSongFinish();
+    }
+  };
+
   const playSound = async (song: Song, playlistQueue?: Song[]) => {
     try {
       setIsLoading(true);
       await cleanupSound();
+      stopYtPoll();
 
       setCurrentSong(song);
+      setPosition(0);
+      setDuration(0);
 
-      if (!song?.youtube_url) {
+      const ytId = getYoutubeId(song?.youtube_url);
+
+      if (ytId) {
+        setYtVideoId(ytId);
+        setYtPlaying(true);
+      } else {
+        setYtVideoId(null);
+        setYtPlaying(false);
         const { sound } = await Audio.Sound.createAsync(
           { uri: song?.audio_url ?? '' },
           { shouldPlay: true },
@@ -144,14 +218,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
       setIsPlaying(true);
 
-      if (playlistQueue && playlistQueue.length > 0) {
-        setQueue(playlistQueue);
-        const index = playlistQueue.findIndex((s) => s?.id === song?.id);
-        setCurrentIndex(index >= 0 ? index : 0);
-      } else {
-        setQueue([song]);
-        setCurrentIndex(0);
-      }
+      const newQueue = playlistQueue && playlistQueue.length > 0 ? playlistQueue : [song];
+      const index = newQueue.findIndex((s) => s?.id === song?.id);
+      setQueue(newQueue);
+      setCurrentIndex(index >= 0 ? index : 0);
 
       await saveCurrentState(song, 0);
       await songsAPI.registerPlay(song?.id ?? '');
@@ -164,7 +234,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const pauseSound = async () => {
     try {
-      if (soundRef.current) {
+      if (ytVideoId) {
+        setYtPlaying(false);
+        setIsPlaying(false);
+      } else if (soundRef.current) {
         await soundRef.current.pauseAsync();
         setIsPlaying(false);
       }
@@ -175,7 +248,10 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const resumeSound = async () => {
     try {
-      if (soundRef.current) {
+      if (ytVideoId) {
+        setYtPlaying(true);
+        setIsPlaying(true);
+      } else if (soundRef.current) {
         await soundRef.current.playAsync();
         setIsPlaying(true);
       }
@@ -187,6 +263,8 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const stopSound = async () => {
     try {
       await cleanupSound();
+      setYtVideoId(null);
+      setYtPlaying(false);
       setCurrentSong(null);
       setIsPlaying(false);
       setPosition(0);
@@ -198,12 +276,15 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const seekTo = async (positionMs: number) => {
     try {
-      if (soundRef.current) {
+      if (ytVideoId && ytRef.current) {
+        ytRef.current.seekTo(positionMs / 1000, true);
+        setPosition(positionMs);
+      } else if (soundRef.current) {
         await soundRef.current.setPositionAsync(positionMs);
         setPosition(positionMs);
-        if (currentSong) {
-          await saveCurrentState(currentSong, positionMs);
-        }
+      }
+      if (currentSong) {
+        await saveCurrentState(currentSong, positionMs);
       }
     } catch (error) {
       console.error('Error seeking:', error);
@@ -212,21 +293,22 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const nextSong = async () => {
     try {
-      if (queue.length === 0) return;
+      const q = queueRef.current;
+      if (q.length === 0) return;
 
-      let nextIndex = currentIndex + 1;
-      if (nextIndex >= queue.length) {
-        if (repeat === 'all') {
+      let nextIndex = currentIndexRef.current + 1;
+      if (nextIndex >= q.length) {
+        if (repeatRef.current === 'all') {
           nextIndex = 0;
         } else {
           return;
         }
       }
 
-      const nextSong = queue[nextIndex];
-      if (nextSong) {
+      const next = q[nextIndex];
+      if (next) {
         setCurrentIndex(nextIndex);
-        await playSound(nextSong, queue);
+        await playSound(next, q);
       }
     } catch (error) {
       console.error('Error playing next song:', error);
@@ -235,26 +317,27 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const previousSong = async () => {
     try {
-      if (queue.length === 0) return;
+      const q = queueRef.current;
+      if (q.length === 0) return;
 
       if (position > 3000) {
         await seekTo(0);
         return;
       }
 
-      let prevIndex = currentIndex - 1;
+      let prevIndex = currentIndexRef.current - 1;
       if (prevIndex < 0) {
-        if (repeat === 'all') {
-          prevIndex = queue.length - 1;
+        if (repeatRef.current === 'all') {
+          prevIndex = q.length - 1;
         } else {
           return;
         }
       }
 
-      const prevSong = queue[prevIndex];
-      if (prevSong) {
+      const prev = q[prevIndex];
+      if (prev) {
         setCurrentIndex(prevIndex);
-        await playSound(prevSong, queue);
+        await playSound(prev, q);
       }
     } catch (error) {
       console.error('Error playing previous song:', error);
@@ -262,7 +345,21 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const toggleShuffle = () => {
-    setShuffle((prev) => !prev);
+    setShuffle((prev) => {
+      const next = !prev;
+      if (next && queueRef.current.length > 1) {
+        const currentSongItem = queueRef.current[currentIndexRef.current];
+        const rest = queueRef.current.filter((_, i) => i !== currentIndexRef.current);
+        for (let i = rest.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [rest[i], rest[j]] = [rest[j], rest[i]];
+        }
+        const shuffled = currentSongItem ? [currentSongItem, ...rest] : rest;
+        setQueue(shuffled);
+        setCurrentIndex(0);
+      }
+      return next;
+    });
   };
 
   const toggleRepeat = () => {
@@ -296,6 +393,19 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
         toggleRepeat,
       }}
     >
+      {ytVideoId ? (
+        <YoutubePlayer
+          ref={ytRef}
+          height={0}
+          width={0}
+          videoId={ytVideoId}
+          play={ytPlaying}
+          onChangeState={handleYTStateChange}
+          webViewProps={{
+            style: { height: 0, width: 0, opacity: 0 },
+          }}
+        />
+      ) : null}
       {children}
     </PlayerContext.Provider>
   );
